@@ -1,9 +1,20 @@
 <Project>
 
+  <!--
+    One source, one VSIX per TcXaeShell: 17 (VS 2022 based, 64-bit, TwinCAT 4026) by default,
+    15 (VS 2017 based, 32-bit, TwinCAT 4024) with -p:TcXaeShell=15. Each builds into its own bin and obj folders.
+  -->
+  <PropertyGroup>
+    <TcXaeShell Condition="'$(TcXaeShell)' == ''">17</TcXaeShell>
+    <BaseIntermediateOutputPath Condition="'$(TcXaeShell)' == '15'">obj\Shell15\</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(TcXaeShell)' == '15'">bin\Shell15\</BaseOutputPath>
+    <DefaultItemExcludes Condition="'$(TcXaeShell)' == '15'">$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
   <PropertyGroup>
-    <!-- TcXaeShell 17 (VS 2022 based) loads in-proc packages on .NET Framework only. -->
+    <!-- TcXaeShell loads in-proc packages on .NET Framework only. -->
     <TargetFramework>net48</TargetFramework>
     <RootNamespace>CodeTwin.Vsix</RootNamespace>
     <GeneratePkgDefFile>true</GeneratePkgDefFile>
@@ -15,14 +26,33 @@
     <DeployExtension>false</DeployExtension>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(TcXaeShell)' == '15'">
+    <TargetVsixContainerName>CodeTwin.Vsix.Shell15.vsix</TargetVsixContainerName>
+    <DefineConstants>$(DefineConstants);TCXAESHELL15</DefineConstants>
+    <!-- The build tools leave out assemblies VS 2022 ships (System.Text.Json and its dependencies); VS 2017 does not ship them. -->
+    <IncludeSdkReferencesInVSIXContainer>true</IncludeSdkReferencesInVSIXContainer>
+  </PropertyGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\CodeTwin.Core\CodeTwin.Core.csproj" />
-    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.10.40171" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\CodeTwin.Core\CodeTwin.Core.csproj" GlobalPropertiesToRemove="TcXaeShell" />
     <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="17.14.2142" PrivateAssets="all" />
+    <!-- Builds the chat sidecar first; it is published into the VSIX by PublishChatSidecar below. -->
+    <ProjectReference Include="..\CodeTwin.Chat\CodeTwin.Chat.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" GlobalPropertiesToRemove="TcXaeShell" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TcXaeShell)' == '17'">
+    <SourceVsixManifest Include="source.extension.vsixmanifest" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.10.40171" ExcludeAssets="runtime" />
     <!-- Must match the WebView2 assemblies TcXaeShell ships in PrivateAssemblies (its binding redirect ends at 1.0.2151.40); only the native loaders under runtimes\ are packaged. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2151.40" ExcludeAssets="runtime" />
-    <!-- Builds the chat sidecar first; it is published into the VSIX by PublishChatSidecar below. -->
-    <ProjectReference Include="..\CodeTwin.Chat\CodeTwin.Chat.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TcXaeShell)' == '15'">
+    <SourceVsixManifest Include="source.extension.shell15.vsixmanifest" />
+    <!-- 15.9 matches the VS 2017 assemblies TcXaeShell 15.0 ships (Microsoft.VisualStudio.Threading 15.8). -->
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="15.9.3" ExcludeAssets="runtime" />
+    <!-- TcXaeShell 15.0 ships no WebView2, so the managed assemblies are packaged too. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2151.40" />
   </ItemGroup>
 
   <ItemGroup>
@@ -49,7 +79,7 @@
   <Target Name="GetVsixVersion" Returns="$(Version)" />
 
   <Target Name="PublishChatSidecar" BeforeTargets="AssignTargetPaths">
-    <MSBuild Projects="..\CodeTwin.Chat\CodeTwin.Chat.csproj" Targets="Publish" Properties="Configuration=$(Configuration);NoBuild=true;PublishDir=$(ProjectDir)$(IntermediateOutputPath)chat\" />
+    <MSBuild Projects="..\CodeTwin.Chat\CodeTwin.Chat.csproj" Targets="Publish" Properties="Configuration=$(Configuration);NoBuild=true;PublishDir=$(ProjectDir)$(IntermediateOutputPath)chat\" RemoveProperties="TcXaeShell" />
     <ItemGroup>
       <Content Include="$(IntermediateOutputPath)chat\code-twin-chat.exe" IncludeInVSIX="true" VSIXSubPath="chat" />
     </ItemGroup>

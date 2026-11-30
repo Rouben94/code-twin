@@ -34,7 +34,9 @@ SolidCompression=yes
 Type: filesandordirs; Name: "{app}\plugins"
 
 [Files]
+; One VSIX per TcXaeShell; Install-TcXaeShell.ps1 installs the one matching the installed shell.
 Source: "..\src\CodeTwin.Vsix\bin\Release\net48\CodeTwin.Vsix.vsix"; DestDir: "{app}"
+Source: "..\src\CodeTwin.Vsix\bin\Shell15\Release\net48\CodeTwin.Vsix.Shell15.vsix"; DestDir: "{app}"
 Source: "..\tools\Install-TcXaeShell.ps1"; DestDir: "{app}"
 Source: "..\LICENSE"; DestDir: "{app}"
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"
@@ -156,7 +158,7 @@ var
 begin
   OutputFile := ExpandConstant('{tmp}\Install-TcXaeShell.log');
   if Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "try { & ' +
-    PowerShellQuote(ExpandConstant('{app}\Install-TcXaeShell.ps1')) + ' -Vsix ' + PowerShellQuote(ExpandConstant('{app}\CodeTwin.Vsix.vsix')) +
+    PowerShellQuote(ExpandConstant('{app}\Install-TcXaeShell.ps1')) + ' -VsixFolder ' + PowerShellQuote(ExpandConstant('{app}')) +
     ' } catch { $_ | Out-String | Set-Content -LiteralPath ' + PowerShellQuote(OutputFile) + '; exit 1 }"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
   begin
     // A shell started during the installation read the extension state before the script flagged it as changed.

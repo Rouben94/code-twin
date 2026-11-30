@@ -65,8 +65,9 @@ internal sealed class ChatControl : UserControl, IDisposable
         {
             try
             {
-                // The shell ships the managed WebView2 assemblies but not the native loader, so point them at ours.
-                CoreWebView2Environment.SetLoaderDllFolderPath(Path.Combine(ExtensionDirectory, "runtimes", "win-x64", "native"));
+                // The managed WebView2 assemblies do not find the native loader in an extension folder, so point them at ours.
+                string runtime = Environment.Is64BitProcess ? "win-x64" : "win-x86";
+                CoreWebView2Environment.SetLoaderDllFolderPath(Path.Combine(ExtensionDirectory, "runtimes", runtime, "native"));
             }
             catch (InvalidOperationException)
             {

@@ -56,7 +56,7 @@ dotnet build CodeTwin.slnx -c Release
 tools\Install-TcXaeShell.ps1
 ```
 
-The first command builds everything, the second installs the extension into TcXaeShell (close the shell first). `installer\Build-Setup.ps1` builds the full setup into `artifacts\` and needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+The first command builds everything for TcXaeShell 17.0 (TwinCAT 4026); add `-p:TcXaeShell=15` to build the extension for TcXaeShell 15.0 (TwinCAT 4024). The second installs the extension into whichever shell is installed (close the shell first). `installer\Build-Setup.ps1` builds the full setup into `artifacts\` and needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 
 ## Release
 
