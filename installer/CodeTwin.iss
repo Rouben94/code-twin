@@ -26,7 +26,8 @@ InfoBeforeFile=Privacy.txt
 ; Restart Manager broke the processes setup starts afterwards (0xC0000142); setup ends code-twin-mcp itself after asking.
 CloseApplications=no
 WizardSmallImageFile=..\assets\icons\codetwin-64.png,..\assets\icons\codetwin-128.png
-Compression=lzma2
+; A 64 MB window lets the setup store the .NET runtime that each helper exe bundles only once.
+Compression=lzma2/ultra64
 SolidCompression=yes
 
 [InstallDelete]
@@ -117,18 +118,6 @@ end;
 function WaitForClients: Boolean;
 begin
   Result := WaitForShellClosed and EndMcpServers;
-end;
-
-function InitializeSetup: Boolean;
-var
-  Runtime: TFindRec;
-  ErrorCode: Integer;
-begin
-  Result := FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.NETCore.App\10.*'), Runtime);
-  if Result then
-    FindClose(Runtime)
-  else if SuppressibleMsgBox('CodeTwin needs the .NET 10 Runtime (x64). Open the download page?', mbError, MB_YESNO, IDNO) = IDYES then
-    ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/10.0', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

@@ -6,7 +6,9 @@
     <RootNamespace>CodeTwin.Chat</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
+    <!-- Self-contained single-file exe, so users need no .NET runtime; compressed to keep the setup small. -->
+    <SelfContained>true</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <PublishSingleFile>true</PublishSingleFile>
     <DebugType>embedded</DebugType>
     <ApplicationIcon>..\..\assets\icons\codetwin.ico</ApplicationIcon>
