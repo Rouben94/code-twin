@@ -1,7 +1,7 @@
 # CodeTwin – Plan
 
 ## Goal
-An extension for TwinCAT XAE Shell (4026, x64) that lets AI agents read, edit and build TwinCAT projects:
+An extension for TwinCAT XAE Shell (4024 and 4026) that lets AI agents read, edit and build TwinCAT projects:
 an in-process MCP server, a `twincat` agent with skills, a chat window in the shell, and a bridge for
 external clients (Copilot CLI and app, Claude Code, Claude Desktop).
 

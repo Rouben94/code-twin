@@ -7,7 +7,8 @@ namespace CodeTwin.Mcp;
 /// <summary>Starts TcXaeShell with a solution and waits until the CodeTwin extension in it is reachable.</summary>
 internal static class ShellLauncher
 {
-    private const string AppEnvKey = @"SOFTWARE\Microsoft\AppEnv\17.0\Apps\TcXaeShell_17.0";
+    // TcXaeShell 17.0 (TwinCAT 4026) is 64-bit; TcXaeShell 15.0 (TwinCAT 4024) is 32-bit and registers in the 32-bit view.
+    private static readonly (string Version, RegistryView View)[] Shells = [("17.0", RegistryView.Registry64), ("15.0", RegistryView.Registry32)];
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
@@ -59,11 +60,15 @@ internal static class ShellLauncher
         }
     }
 
-    private static string FindExecutable()
+    private static string FindExecutable() =>
+        Shells.Select(shell => FindExecutable(shell.Version, shell.View)).FirstOrDefault(path => path is not null)
+        ?? throw new InvalidOperationException(
+            "TwinCAT XAE Shell (TcXaeShell 15.0 of TwinCAT 4024 or TcXaeShell 17.0 of TwinCAT 4026) is not installed.");
+
+    private static string? FindExecutable(string version, RegistryView view)
     {
-        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(AppEnvKey);
-        return key?.GetValue("StubExePath") is string path && File.Exists(path)
-            ? path
-            : throw new InvalidOperationException("TwinCAT XAE Shell (TcXaeShell 17.0) is not installed.");
+        using RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+        using RegistryKey? key = machine.OpenSubKey($@"SOFTWARE\Microsoft\AppEnv\{version}\Apps\TcXaeShell_{version}");
+        return key?.GetValue("StubExePath") is string path && File.Exists(path) ? path : null;
     }
 }

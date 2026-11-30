@@ -25,7 +25,7 @@ flowchart LR
 
 ## Install
 
-You need Windows x64, TwinCAT XAE Shell (TwinCAT 3.1.4026), the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) or [Claude Code](https://code.claude.com/docs/en/setup).
+You need Windows x64, TwinCAT XAE Shell (TwinCAT 3.1.4024 or 3.1.4026), the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) or [Claude Code](https://code.claude.com/docs/en/setup).
 
 Run `CodeTwin-Setup-<version>.exe` from the [latest release](https://github.com/Rouben94/code-twin/releases/latest). No admin rights needed.
 
@@ -66,7 +66,7 @@ Supported today:
 - Writing TcUnit tests (running them is up to you)
 - Several solutions or repositories open at the same time, each in its own shell
 - Clients: CodeTwin Chat (on GitHub Copilot or Claude), Copilot CLI and the Copilot app
-- TwinCAT 3.1.4026
+- TwinCAT 3.1.4024 and 3.1.4026 (XAE Shell)
 
 Not supported yet:
 
@@ -79,7 +79,6 @@ Not supported yet:
 - Activating the configuration, logging in, downloading and online changes
 - Running TcUnit tests
 - Clients: Claude Code in the terminal, VS Code, Cursor, Codex CLI and Claude Desktop
-- TwinCAT 3.1.4024
 
 More is coming, and this list is updated as features are added.
 

@@ -3,7 +3,7 @@
     Builds the CodeTwin setup (artifacts\CodeTwin-Setup-<version>.exe).
 
 .DESCRIPTION
-    Builds the VSIX (with the chat sidecar), publishes the code-twin-mcp bridge and compiles
+    Builds both VSIX flavours (with the chat sidecar), publishes the code-twin-mcp bridge and compiles
     installer\CodeTwin.iss with Inno Setup 6 (https://jrsoftware.org/isinfo.php).
 
 .PARAMETER Version
@@ -28,9 +28,12 @@ if (-not $iscc) {
 }
 if (-not $iscc) { throw 'Inno Setup 6 not found. Install it, for example with: winget install JRSoftware.InnoSetup' }
 
+# One VSIX per TcXaeShell: 17 for TwinCAT 4026, 15 for TwinCAT 4024.
 # --no-incremental: the VSIX manifest is not regenerated when only the version changes.
-dotnet build (Join-Path $root 'src\CodeTwin.Vsix') -c Release "-p:Version=$Version" --no-incremental
-if ($LASTEXITCODE) { throw 'Building the VSIX failed.' }
+foreach ($shell in '17', '15') {
+    dotnet build (Join-Path $root 'src\CodeTwin.Vsix') -c Release "-p:Version=$Version" "-p:TcXaeShell=$shell" --no-incremental
+    if ($LASTEXITCODE) { throw "Building the VSIX for TcXaeShell $shell failed." }
+}
 
 dotnet publish (Join-Path $root 'src\CodeTwin.Mcp') -c Release "-p:Version=$Version" -o (Join-Path $artifacts 'mcp')
 if ($LASTEXITCODE) { throw 'Publishing code-twin-mcp failed.' }
