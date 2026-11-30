@@ -53,6 +53,11 @@
     <PackageReference Include="Microsoft.VisualStudio.SDK" Version="15.9.3" ExcludeAssets="runtime" />
     <!-- TcXaeShell 15.0 ships no WebView2, so the managed assemblies are packaged too. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2151.40" />
+    <!--
+      TcXaeShell 15.0 ships neither System.Text.Json nor its dependencies, nor the binding redirects TcXaeShell 17.0 has for them.
+      GenerateShell15BindingRedirects redirects each of these to the packaged version and points the shell at the copy in the extension folder.
+    -->
+    <Shell15BindingRedirect Include="System.Text.Json;System.Text.Encodings.Web;System.Runtime.CompilerServices.Unsafe;System.Threading.Tasks.Extensions;Microsoft.Bcl.AsyncInterfaces;System.Memory;System.Buffers;System.Numerics.Vectors" />
   </ItemGroup>
 
   <ItemGroup>
@@ -82,6 +87,30 @@
     <MSBuild Projects="..\CodeTwin.Chat\CodeTwin.Chat.csproj" Targets="Publish" Properties="Configuration=$(Configuration);NoBuild=true;PublishDir=$(ProjectDir)$(IntermediateOutputPath)chat\" RemoveProperties="TcXaeShell" />
     <ItemGroup>
       <Content Include="$(IntermediateOutputPath)chat\code-twin-chat.exe" IncludeInVSIX="true" VSIXSubPath="chat" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Reads version and public key token from the packaged assemblies, so a package update cannot leave the redirects behind. -->
+  <Target Name="GenerateShell15BindingRedirects" BeforeTargets="CoreCompile" DependsOnTargets="ResolveAssemblyReferences" Condition="'$(TcXaeShell)' == '15'">
+    <GetAssemblyIdentity AssemblyFiles="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'">
+      <Output TaskParameter="Assemblies" ItemName="_Shell15Identity" />
+    </GetAssemblyIdentity>
+    <ItemGroup>
+      <_Shell15Packaged Include="@(_Shell15Identity->'%(Name)')" />
+      <_Shell15Missing Include="@(Shell15BindingRedirect)" Exclude="@(_Shell15Packaged)" />
+      <_Shell15Unlisted Include="@(_Shell15Packaged)" Exclude="@(Shell15BindingRedirect)" />
+      <_Shell15Redirect Include="@(_Shell15Packaged)" Exclude="@(_Shell15Unlisted)" />
+      <_Shell15RedirectsFile Include="$(IntermediateOutputPath)Shell15BindingRedirects.g.cs" />
+    </ItemGroup>
+    <Error Condition="'@(_Shell15Missing)' != ''" Text="Shell15BindingRedirect lists assemblies the VSIX does not package: @(_Shell15Missing)." />
+    <WriteLinesToFile
+      File="@(_Shell15RedirectsFile)"
+      Lines="@(_Shell15Redirect->'[assembly: Microsoft.VisualStudio.Shell.ProvideBindingRedirection(AssemblyName = &quot;%(Identity)&quot;, PublicKeyToken = &quot;%(PublicKeyToken)&quot;, OldVersionLowerBound = &quot;0.0.0.0&quot;, OldVersionUpperBound = &quot;%(Version)&quot;, NewVersion = &quot;%(Version)&quot;, CodeBase = &quot;%(Identity).dll&quot;)]')"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="@(_Shell15RedirectsFile)" />
+      <FileWrites Include="@(_Shell15RedirectsFile)" />
     </ItemGroup>
   </Target>
 
