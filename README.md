@@ -25,7 +25,7 @@ flowchart LR
 
 ## Install
 
-You need Windows x64, TwinCAT XAE Shell (TwinCAT 3.1.4024 or 3.1.4026), the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) or [Claude Code](https://code.claude.com/docs/en/setup).
+You need Windows x64, TwinCAT XAE Shell (TwinCAT 3.1.4024 or 3.1.4026) and [Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) or [Claude Code](https://code.claude.com/docs/en/setup).
 
 Run `CodeTwin-Setup-<version>.exe` from the [latest release](https://github.com/Rouben94/code-twin/releases/latest). No admin rights needed.
 
