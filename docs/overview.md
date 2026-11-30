@@ -65,3 +65,5 @@ Merges into `main` are built and tested but not released. To release, run the **
 - **MAJOR** when **Major release** is ticked (`0.4.1` → `1.0.0`).
 - **MINOR** when a `feature/` branch was merged since the last release (`0.4.1` → `0.5.0`).
 - **PATCH** otherwise, for `bugfix/` and other branches (`0.4.1` → `0.4.2`).
+
+`code-twin-chat.exe` and `code-twin-mcp.exe` bundle the .NET 10 runtime, so Microsoft Update does not patch it on users' machines. They get the runtime of the .NET SDK that CI builds with (`global.json`): after a .NET security patch, raise the SDK version there and release.
