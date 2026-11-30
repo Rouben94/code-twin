@@ -17,6 +17,6 @@
     <InternalsVisibleTo Include="CodeTwin.Chat.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.26" />
+    <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.4" />
   </ItemGroup>
 </Project>

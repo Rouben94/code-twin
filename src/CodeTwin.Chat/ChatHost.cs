@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
-using GitHub.Copilot;
-using GitHub.Copilot.Rpc;
+using Microsoft.Copilot;
+using Microsoft.Copilot.Rpc;
 
 namespace CodeTwin.Chat;
 
@@ -17,8 +17,8 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
 
     private readonly CopilotClient client = new(new CopilotClientOptions
     {
-        Connection = RuntimeConnection.ForStdio(options.CliPath, null),
-        UseLoggedInUser = true,
+        Mode = CopilotClientMode.CodingAgent,
+        Runtime = RuntimeConnection.ForSpawnedStdio(options.CliPath),
     });
 
     private readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> pendingPermissions = new(StringComparer.Ordinal);
@@ -44,12 +44,12 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
 
     private async Task PublishModelsAsync(CancellationToken cancellationToken)
     {
-        IList<ModelInfo> models = await client.ListModelsAsync(cancellationToken).ConfigureAwait(false);
+        IList<Model> models = await client.ListModelsAsync(cancellationToken).ConfigureAwait(false);
         channel.Send(new
         {
             type = "models",
             models = models
-                .Where(info => info.Policy?.State is null or "enabled")
+                .Where(info => info.Policy?.State is null || info.Policy.State == ModelPolicyState.Enabled)
                 .Select(info => new
                 {
                     id = info.Id,
@@ -62,10 +62,10 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
         });
     }
 
-#pragma warning disable GHCP001 // The account quota RPC is the only SDK source for the premium request allowance.
+#pragma warning disable MCPSDK001 // The account quota RPC is the only SDK source for the premium request allowance.
     private async Task PublishQuotaAsync(CancellationToken cancellationToken)
     {
-        AccountGetQuotaResult result = await client.Rpc.Account.GetQuotaAsync(null, null, cancellationToken).ConfigureAwait(false);
+        AccountGetQuotaResult result = await client.Rpc.Account.GetQuotaAsync(cancellationToken).ConfigureAwait(false);
         KeyValuePair<string, AccountQuotaSnapshot> premium = result.QuotaSnapshots
             .FirstOrDefault(snapshot => snapshot.Key.Contains("premium", StringComparison.OrdinalIgnoreCase));
         if (premium.Value is { } quota)
@@ -81,7 +81,7 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
             });
         }
     }
-#pragma warning restore GHCP001
+#pragma warning restore MCPSDK001
 
     public async Task<bool> PublishAuthStatusAsync(CancellationToken cancellationToken)
     {
@@ -96,10 +96,15 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
         using Process login = Process.Start(new ProcessStartInfo(options.CliPath, "login") { UseShellExecute = true })
             ?? throw new InvalidOperationException("Copilot sign-in could not be started.");
         await login.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+
+        // The runtime reads the sign-in when it starts, so it is restarted to pick up the new account.
+        await CloseSessionAsync().ConfigureAwait(false);
+        await client.StopAsync().ConfigureAwait(false);
+        await client.StartAsync(cancellationToken).ConfigureAwait(false);
         return await PublishAuthStatusAsync(cancellationToken).ConfigureAwait(false);
     }
 
-#pragma warning disable GHCP001 // The usage metrics RPC is the only SDK source for the AI credits a chat consumed.
+#pragma warning disable MCPSDK001 // The usage metrics RPC is the only SDK source for the AI credits a chat consumed.
     private async Task PublishChatCreditsAsync(CopilotSession target, CancellationToken cancellationToken)
     {
         UsageGetMetricsResult metrics = await target.Rpc.Usage.GetMetricsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -108,7 +113,7 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
             channel.Send(new { type = "chatCredits", credits = nanoAiu / 1e9 });
         }
     }
-#pragma warning restore GHCP001
+#pragma warning restore MCPSDK001
 
     public async Task SetModelAsync(string? id, string? effort, CancellationToken cancellationToken)
     {
@@ -201,24 +206,7 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
         await CloseSessionAsync().ConfigureAwait(false);
         privateChat = false;
 
-        session = await client.ResumeSessionAsync(
-            id,
-            new ResumeSessionConfig
-            {
-                ClientName = "CodeTwin",
-                WorkingDirectory = SolutionFolder(solution),
-                Agent = AgentName,
-                Model = model,
-                ReasoningEffort = reasoningEffort,
-                AgentDirectories = [options.AgentsDirectory],
-                SkillDirectories = [options.SkillsDirectory],
-                McpServers = CreateMcpServers(),
-                SystemMessage = new SystemMessageConfig { Mode = SystemMessageMode.Append, Content = ChatContext.CreateSystemMessage(solution) },
-                Streaming = true,
-                OnPermissionRequest = DecidePermissionAsync,
-                OnExitPlanModeRequest = DecidePlanAsync,
-            },
-            cancellationToken).ConfigureAwait(false);
+        session = await client.ResumeSessionAsync(id, Configure(new ResumeSessionOptions(), solution), cancellationToken).ConfigureAwait(false);
 
         sessionSolution = solution;
         IReadOnlyList<SessionEvent> events = await session.GetEventsAsync(cancellationToken).ConfigureAwait(false);
@@ -267,22 +255,7 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
         await CloseSessionAsync().ConfigureAwait(false);
 
         session = await client.CreateSessionAsync(
-            new SessionConfig
-            {
-                SessionId = (privateChat ? PrivateSessionPrefix : SessionPrefix) + Guid.NewGuid().ToString("N"),
-                ClientName = "CodeTwin",
-                WorkingDirectory = SolutionFolder(solution),
-                Agent = AgentName,
-                Model = model,
-                ReasoningEffort = reasoningEffort,
-                AgentDirectories = [options.AgentsDirectory],
-                SkillDirectories = [options.SkillsDirectory],
-                McpServers = CreateMcpServers(),
-                SystemMessage = new SystemMessageConfig { Mode = SystemMessageMode.Append, Content = ChatContext.CreateSystemMessage(solution) },
-                Streaming = true,
-                OnPermissionRequest = DecidePermissionAsync,
-                OnExitPlanModeRequest = DecidePlanAsync,
-            },
+            Configure(new CreateSessionOptions { SessionId = (privateChat ? PrivateSessionPrefix : SessionPrefix) + Guid.NewGuid().ToString("N") }, solution),
             cancellationToken).ConfigureAwait(false);
 
         sessionSolution = solution;
@@ -292,6 +265,23 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
         {
             await ApplyModeAsync(session, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private T Configure<T>(T config, string? solution)
+        where T : SessionOptionsBase
+    {
+        config.ClientName = "CodeTwin";
+        config.WorkingDirectory = SolutionFolder(solution);
+        config.Model = model;
+        config.SystemMessage = new SystemMessageConfig { Mode = SystemMessageMode.Append, Content = ChatContext.CreateSystemMessage(solution) };
+        config.Inference = new SessionInferenceOptions { ReasoningEffort = reasoningEffort };
+        config.Agents = new SessionAgentOptions { Selected = AgentName, Directories = [options.AgentsDirectory] };
+        config.Skills = new SessionSkillOptions { Directories = [options.SkillsDirectory] };
+        config.Mcp = new SessionMcpOptions { Servers = CreateMcpServers() };
+        config.Events = new SessionEventOptions { Streaming = true };
+        config.Permissions = new SessionPermissionOptions { OnRequest = DecidePermissionAsync };
+        config.Interaction = new SessionInteractionOptions { OnExitPlanModeRequest = DecidePlanAsync };
+        return config;
     }
 
     private Dictionary<string, McpServerConfig> CreateMcpServers() => new(StringComparer.Ordinal)
@@ -447,10 +437,10 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
     };
 
     // MessageOptions.AgentMode does not switch the session; the experimental mode RPC is the only way into plan or autopilot mode.
-#pragma warning disable GHCP001
+#pragma warning disable MCPSDK001
     private Task ApplyModeAsync(CopilotSession target, CancellationToken cancellationToken) =>
         target.Rpc.Mode.SetAsync(mode, cancellationToken: cancellationToken);
-#pragma warning restore GHCP001
+#pragma warning restore MCPSDK001
 
     private async Task<ExitPlanModeResult> DecidePlanAsync(ExitPlanModeRequest request, ExitPlanModeInvocation invocation)
     {
@@ -469,7 +459,7 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
         return await decision.Task.ConfigureAwait(false);
     }
 
-#pragma warning disable GHCP001 // PermissionDecision is the SDK's documented opt-in API for custom permission handlers.
+#pragma warning disable MCPSDK001 // PermissionDecision is the SDK's documented opt-in API for custom permission handlers.
     private async Task<PermissionDecision> DecidePermissionAsync(PermissionRequest request, PermissionInvocation invocation)
     {
         if (approveAll || IsTrusted(request))
@@ -486,7 +476,7 @@ internal sealed class ChatHost(ChatOptions options, ChatChannel channel) : IChat
             ? PermissionDecision.ApproveOnce()
             : PermissionDecision.Reject("The user declined this action in the CodeTwin chat.");
     }
-#pragma warning restore GHCP001
+#pragma warning restore MCPSDK001
 
     private bool IsTrusted(PermissionRequest request) => request switch
     {

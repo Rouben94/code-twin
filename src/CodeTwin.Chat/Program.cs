@@ -37,7 +37,11 @@ try
 }
 catch (Exception exception)
 {
-    channel.Error($"{provider} could not be started: {exception.Message}");
+    // The Copilot SDK only talks to Copilot CLI versions with the same protocol; older CLIs report a protocol version mismatch.
+    string hint = !useClaude && exception.Message.Contains("protocol version", StringComparison.OrdinalIgnoreCase)
+        ? " Update Copilot CLI with `copilot update`, then send your message again."
+        : string.Empty;
+    channel.Error($"{provider} could not be started: {exception.Message}{hint}");
     return 1;
 }
 
