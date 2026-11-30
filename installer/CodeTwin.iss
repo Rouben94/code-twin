@@ -22,7 +22,6 @@ UninstallDisplayName=CodeTwin
 UninstallDisplayIcon={app}\codetwin.ico
 SetupIconFile=..\assets\icons\codetwin.ico
 WizardStyle=modern
-InfoBeforeFile=Privacy.txt
 ; Restart Manager broke the processes setup starts afterwards (0xC0000142); setup ends code-twin-mcp itself after asking.
 CloseApplications=no
 WizardSmallImageFile=..\assets\icons\codetwin-64.png,..\assets\icons\codetwin-128.png
@@ -41,6 +40,7 @@ Source: "..\src\CodeTwin.Vsix\bin\Shell15\Release\net48\CodeTwin.Vsix.Shell15.vs
 Source: "..\tools\Install-TcXaeShell.ps1"; DestDir: "{app}"
 Source: "..\LICENSE"; DestDir: "{app}"
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"
+Source: "Privacy.txt"; DestDir: "{app}"
 Source: "..\assets\icons\codetwin.ico"; DestDir: "{app}"
 Source: "marketplace.json"; DestDir: "{app}\.github\plugin"
 Source: "..\plugins\twincat\*"; Excludes: "\bin\*"; DestDir: "{app}\plugins\twincat"; Flags: recursesubdirs
@@ -54,6 +54,40 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Type: filesandordirs; Name: "{app}"
 
 [Code]
+procedure PrivacyLinkClick(Sender: TObject);
+var
+  ErrorCode: Integer;
+begin
+  ExtractTemporaryFile('Privacy.txt');
+  ShellExec('open', ExpandConstant('{tmp}\Privacy.txt'), '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+// The privacy notice sits on the Ready page, right above Install, instead of on a page of its own.
+procedure InitializeWizard;
+var
+  Notice, Link: TNewStaticText;
+begin
+  Link := TNewStaticText.Create(WizardForm);
+  Link.Parent := WizardForm.ReadyPage;
+  Link.Caption := 'Privacy details';
+  Link.Font.Style := [fsUnderline];
+  Link.Font.Color := clHotLight;
+  Link.Cursor := crHand;
+  Link.OnClick := @PrivacyLinkClick;
+  Link.Left := WizardForm.ReadyMemo.Left;
+  Link.Top := WizardForm.ReadyPage.ClientHeight - Link.Height;
+
+  Notice := TNewStaticText.Create(WizardForm);
+  Notice.Parent := WizardForm.ReadyPage;
+  Notice.WordWrap := True;
+  Notice.Width := WizardForm.ReadyMemo.Width;
+  Notice.Caption := 'CodeTwin collects no telemetry. It checks GitHub for updates and sends chat prompts only to the AI provider you choose.';
+  Notice.Left := WizardForm.ReadyMemo.Left;
+  Notice.Top := Link.Top - Notice.Height - ScaleY(2);
+
+  WizardForm.ReadyMemo.Height := Notice.Top - WizardForm.ReadyMemo.Top - ScaleY(12);
+end;
+
 // WMI instead of tasklist: no console processes are started while processes are being ended.
 function QueryProcesses(const Condition: String): Variant;
 var
