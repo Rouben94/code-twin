@@ -185,6 +185,9 @@ const attachPastedFile = (file) => {
   reader.readAsDataURL(file);
 };
 
+// An element outside the PLC tree arrives as "Name.ext (full path)".
+const elementName = (activeElement) => lastSegment(activeElement.replace(/^(.* \(.*)\)$/, "$1"));
+
 const showContext = (solution, activeElement) => {
   contextText.replaceChildren();
   if (!solution) {
@@ -192,12 +195,12 @@ const showContext = (solution, activeElement) => {
   } else {
     contextText.append(lastSegment(solution));
     if (activeElement) {
-      contextText.append("  \u203A  ", element("strong", "", lastSegment(activeElement.replace(/^File \((.*)\)$/, "$1"))));
+      contextText.append("  \u203A  ", element("strong", "", elementName(activeElement)));
     }
   }
   contextPill.title = [solution, activeElement].filter(Boolean).join("\n");
   welcomeContext.textContent = solution
-    ? `Working on ${lastSegment(solution)}${activeElement ? `, focused on ${lastSegment(activeElement)}` : ""}. The twincat agent reads, edits and builds the PLC project for you.`
+    ? `Working on ${lastSegment(solution)}${activeElement ? `, focused on ${elementName(activeElement)}` : ""}. The twincat agent reads, edits and builds the PLC project for you.`
     : "Open a TwinCAT solution in this shell, then ask the twincat agent to read, edit or build its PLC code.";
 };
 
